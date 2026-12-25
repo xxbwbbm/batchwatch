@@ -1,0 +1,22 @@
+[project]
+name = "batchwatch"
+version = "0.1.0"
+description = "Catches broken daily data batches by comparing them with their own history"
+requires-python = ">=3.10"
+dependencies = ["duckdb>=1.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+batchwatch = "batchwatch.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["batchwatch"]
+
+[tool.ruff]
+line-length = 100

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batchwatch</title>
+<meta name="description" content="Break a day of real flight data and see whether the checker catches it.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131416);--ink:light-dark(#17181a,#f1f1ef);--dim:light-dark(#5d6066,#a6a9ae);--line:light-dark(#d9dadd,#35373b);--soft:light-dark(#f0f0ee,#202226);--hold:#ff7a1a;--holdtext:light-dark(#b34700,#ff9a4d);--ok:light-dark(#d5e6f5,#1f3b52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;font-weight:750;font-stretch:112%;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,48px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:18px}
+p{margin:0;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+.dim{color:var(--dim)}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px,calc((100vw - 1200px)/2))}
+:focus-visible{outline:3px solid var(--hold);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#tool{display:grid;gap:24px;padding-top:clamp(20px,3vw,36px)}
+.head{display:grid;gap:8px}
+.set{display:grid;gap:16px 32px}
+.faults{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.share{display:grid;gap:4px;align-content:start}
+.share input{width:100%;height:44px;margin:0;accent-color:var(--hold)}
+.main{display:grid;gap:24px}
+#verdict{background:var(--ok);padding:22px;display:grid;gap:14px;align-content:start;border-radius:6px}
+#verdict.held{background:var(--hold);color:#17181a}
+#verdict strong{font-size:40px;line-height:1;font-weight:800;font-stretch:118%}
+#verdict ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#verdict li button{width:100%;text-align:left;background:transparent;border-color:currentColor;display:grid;gap:2px;padding:10px 12px}
+#verdict li button[aria-pressed=true]{background:#17181a;color:#fff;border-color:#17181a}
+#verdict li b{font-weight:700}
+#verdict li span{font-size:15px}
+.plot{display:grid;gap:8px;align-content:start}
+#chart{display:block;width:100%;height:340px;touch-action:pan-y;cursor:pointer}
+#chart text{font-size:13px;fill:var(--dim)}
+.nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+@media(min-width:860px){.set{grid-template-columns:1fr 250px}.main{grid-template-columns:minmax(0,1fr) 340px}}
+</style>
+<main>
+<section class="band" id="tool">
+  <div class="head">
+    <h1>Break a day of flight data. See if it gets caught.</h1>
+    <p class="dim">Batchwatch checks each daily batch against the same weekday in earlier weeks, before anyone builds a report on it. The flights are real (US, 2001). The faults are added on purpose.</p>
+  </div>
+  <div class="set">
+    <div class="faults" id="faults" role="group" aria-label="Fault to add"></div>
+    <div class="share"><label for="share">Rows affected: <b id="sharev"></b></label><input id="share" type="range" min="0" max="5" step="1" value="3"></div>
+  </div>
+  <div class="main">
+    <div class="plot">
+      <div class="nav"><h3 id="mname"></h3><div style="display:flex;gap:8px"><button id="prev" type="button">Previous day</button><button id="next" type="button">Next day</button></div></div>
+      <svg id="chart" role="img" aria-labelledby="mname sum"></svg>
+      <p class="dim" id="sum" style="font-size:15px"></p>
+    </div>
+    <div id="verdict" aria-live="polite"><p>Loading 69 days of results</p></div>
+  </div>
+</section>
+
+<style>
+#results{background:var(--soft)}
+.grid{display:grid;grid-template-columns:minmax(118px,1.5fr) repeat(6,minmax(0,1fr));gap:3px;margin-top:20px;font-size:14px}
+.grid>*{padding:8px 2px;text-align:center;font-variant-numeric:tabular-nums}
+.grid .n{text-align:left;padding-right:8px;align-self:center}
+.cols{display:grid;gap:32px}
+@media(min-width:860px){.cols{grid-template-columns:1.5fr 1fr;gap:56px}}
+.fa{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:15px}.fa dt{font-weight:650}.fa dd{margin:0}
+.pair{display:grid;gap:12px;margin-top:20px}
+.pair div{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.pair b{font-size:52px;line-height:1;font-weight:800;font-stretch:112%;min-width:1.4em}
+</style>
+<section class="band" id="results">
+  <div class="cols">
+    <div>
+      <h2>It is weakest when only a little of the file is missing</h2>
+      <p class="dim" style="margin-top:8px">Percentage of 69 test days on which the broken batch was held, by how many rows were affected</p>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div>
+      <h2>Half the false alarms of fixed limits</h2>
+      <div class="pair" id="pair"></div>
+      <p class="dim" style="margin-top:16px">Clean days held by mistake, out of 69. Fixed limits are one lowest and one highest value per metric, learned on the same 56 days.</p>
+      <h3 style="margin-top:28px">The 8 clean days it held</h3>
+      <dl class="fa" id="fa"></dl>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="cols">
+    <div style="display:grid;gap:12px;align-content:start">
+      <h2>How a batch is judged</h2>
+      <p>Each batch becomes 11 numbers, such as rows received, empty values and the share of distances that differ from the known route.</p>
+      <p>Each number is compared with the middle value of the same weekday over the last six weeks. That is why a quiet Saturday passes while a Monday of the same size does not.</p>
+      <p>How far it may move depends on how much it usually moves. The limits were set on 26 February to 22 April and then left alone for the test, 23 April to 30 June.</p>
+    </div>
+    <div style="display:grid;gap:12px;align-content:start">
+      <h2>What it gets wrong</h2>
+      <p>Memorial Day weekend was held because fewer flights ran and the mix of routes changed. It has no holiday calendar.</p>
+      <p>Three days in June with many long delays were held too. The data was right; the days were unusual.</p>
+      <p>Losing 1 or 2% of the file looks like normal movement. At that size it catches hardly more than it flags by accident.</p>
+      <p class="dim" style="font-size:15px">One dataset and invented faults. Results on another pipeline will differ.</p>
+    </div>
+  </div>
+  <p class="dim" style="margin-top:40px;font-size:15px">Flight records: US Bureau of Transportation Statistics, through <a href="https://github.com/vega/vega-datasets">vega-datasets</a>, a sample of 3 million rows.</p>
+</section>
+</main>
+<script src="check.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const names = {truncated:'End of file missing', duplicated:'Rows loaded twice', null_delay:'Empty delays', km_units:'Miles become kilometres', seconds:'Minutes become seconds', renamed_codes:'New airport codes', utc_shift:'Clock 7 hours off', stale_rows:"Yesterday's rows"};
+  const main = {truncated:'evening_rate', duplicated:'duplicate_rate', null_delay:'null_delay_rate', km_units:'route_mismatch_rate', seconds:'delay_extreme_rate', renamed_codes:'unknown_airport_rate', utc_shift:'night_rate', stale_rows:'wrong_day_rate'};
+  const s = {day: '2001-05-14', fault: 'truncated', share: 3, metric: null};
+  let D, days, M;
+  const date = d => new Date(d + 'T00:00').toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
+  const fmt = (m, v) => m === 'rows' ? Math.round(v).toLocaleString('en-US') : m.endsWith('_rate') ? (v * 100).toFixed(Math.abs(v) < .1 ? 2 : 1) + '%' : v.toFixed(1);
+  const pct = x => Math.round(x * 100) + '%';
+  const values = () => s.fault ? D.scenarios[`${s.day}|${s.fault}|${s.share}`] : D.history[s.day];
+
+  function render() {
+    const res = check(D, s.day, values()), held = res.filter(r => r.score > 1).sort((a, b) => b.score - a.score);
+    const metric = s.metric || held[0]?.metric || main[s.fault] || 'rows';
+    for (const b of $('faults').children) b.setAttribute('aria-pressed', (b.dataset.f || null) === s.fault);
+    $('share').value = s.share; $('share').disabled = !s.fault;
+    $('sharev').textContent = s.fault ? pct(D.shares[s.share]) : 'none';
+    $('prev').disabled = s.day === days[0]; $('next').disabled = s.day === days.at(-1);
+    $('verdict').className = held.length ? 'held' : '';
+    $('verdict').innerHTML = `<div>${date(s.day)}</div><strong>${held.length ? 'Held' : 'Accepted'}</strong>` +
+      (held.length ? `<ul>${held.slice(0, 4).map(r => `<li><button type="button" id="a-${r.metric}" data-m="${r.metric}" aria-pressed="${r.metric === metric}"><b>${D.metrics[r.metric]}</b><span>${fmt(r.metric, r.value)}, expected about ${fmt(r.metric, r.expected)}</span><span>${D.hints[r.metric]}</span></button></li>`).join('')}</ul>` : '') +
+      `<p>${verdict(held.length > 0)}</p>` + `<p style="font-size:15px">Fixed limits would have ${fixedCheck(D, values()).length ? 'held' : 'accepted'} it.</p>`;
+    draw(metric, res.find(r => r.metric === metric));
+  }
+  function verdict(held) {
+    if (!s.fault) return held ? 'A false alarm: nothing was changed in this batch.' : 'A clean batch, and it passes.';
+    if (!held) return 'Missed. The change is too small to tell from a normal day.';
+    const clean = check(D, s.day, D.history[s.day]).some(r => r.score > 1);
+    return clean ? 'This day was already held before the fault was added.' : 'Caught before it reached a report.';
+  }
+  function draw(metric, now) {
+    const svg = $('chart'), W = svg.clientWidth, H = 340, l = 62, r = 14, t = 16, b = 30, i = M.indexOf(metric);
+    const pts = days.map(d => ({d, v: D.history[d][i], ...check(D, d, D.history[d])[i]}));
+    let lo = Math.min(...pts.map(p => Math.min(p.low, p.v)), now.value), hi = Math.max(...pts.map(p => Math.max(p.high, p.v)), now.value);
+    if (metric.endsWith('_rate') || metric === 'rows') lo = Math.max(lo, 0);
+    const pad = (hi - lo) * .06; hi += pad; if (lo > 0) lo = Math.max(0, lo - pad); else if (lo < 0) lo -= pad;
+    const x = k => l + k * (W - l - r) / (days.length - 1), y = v => t + (hi - Math.max(v, lo)) * (H - t - b) / (hi - lo);
+    const k = days.indexOf(s.day), path = f => pts.map((p, j) => `${x(j).toFixed(1)},${y(f(p)).toFixed(1)}`);
+    const months = days.map((d, j) => [d, j]).filter(([d, j]) => j === 0 || d.endsWith('-01')).map(([d, j]) => W < 420 && j === 0 ? '' : `<text x="${x(j)}" y="${H - 6}">${new Date(d + 'T00:00').toLocaleDateString('en-GB', {day:'numeric', month:'short'})}</text>`).join('');
+    const ticks = [lo, (lo + hi) / 2, hi].map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(metric, v)}</text>`).join('');
+    const bad = now.score > 1, col = bad ? 'var(--hold)' : 'var(--ink)';
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = ticks + months +
+      `<polygon points="${path(p => p.high).concat(path(p => p.low).reverse()).join(' ')}" fill="var(--ok)"/>` +
+      `<polyline points="${path(p => p.v).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.75" stroke-linejoin="round"/>` +
+      (s.fault ? `<line x1="${x(k)}" x2="${x(k)}" y1="${y(pts[k].v)}" y2="${y(now.value)}" stroke="${col}" stroke-width="2"/>` : '') +
+      `<circle cx="${x(k)}" cy="${y(now.value)}" r="8" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`;
+    $('mname').textContent = D.metrics[metric];
+    $('sum').textContent = `The line is the real data and the blue area is what counts as normal. The dot is ${date(s.day)}${s.fault ? ' after the fault' : ''}. Choose another day on the chart.`;
+  }
+  function pick(e) {
+    const box = $('chart').getBoundingClientRect(), k = Math.round((e.clientX - box.left - 62) / (box.width - 76) * (days.length - 1));
+    s.day = days[Math.max(0, Math.min(days.length - 1, k))]; s.metric = null; render();
+  }
+  function results() {
+    const R = D.report, n = R.test[2];
+    $('grid').innerHTML = `<span class="n dim">Rows affected</span>` + D.shares.map(v => `<span class="dim">${pct(v)}</span>`).join('') +
+      Object.keys(D.faults).map(f => `<span class="n">${names[f]}</span>` + R.caught.history[f].map(c => {
+        const v = c / n; return `<span style="background:${v > .95 ? 'var(--ok)' : 'var(--hold)'};color:${v > .95 ? 'var(--ink)' : '#17181a'}">${Math.round(v * 100)}</span>`; }).join('')).join('');
+    const a = R.false_alarms;
+    $('pair').innerHTML = `<div><b>${Object.keys(a.history).length}</b><span>compared with its own history</span></div><div><b>${Object.keys(a.fixed).length}</b><span>with fixed limits</span></div>`;
+    $('fa').innerHTML = Object.entries(a.history).map(([d, m]) => `<dt>${date(d)}</dt><dd>${m.map(k => D.metrics[k]).join('; ')}</dd>`).join('');
+  }
+  fetch('demo.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => {
+    D = d; days = Object.keys(D.expected); M = Object.keys(D.metrics);
+    $('faults').innerHTML = `<button type="button" id="f-none" data-f="">No fault</button>` + Object.keys(D.faults).map(f => `<button type="button" id="f-${f}" data-f="${f}" title="${D.faults[f]}">${names[f]}</button>`).join('');
+    $('faults').onclick = e => { const b = e.target.closest('button'); if (b) { s.fault = b.dataset.f || null; s.metric = null; render(); } };
+    $('share').oninput = e => { s.share = +e.target.value; s.metric = null; render(); };
+    $('verdict').onclick = e => { const b = e.target.closest('button'); if (b) { s.metric = b.dataset.m; const id = b.id; render(); $(id)?.focus(); } };
+    const step = k => { s.day = days[days.indexOf(s.day) + k]; s.metric = null; render(); };
+    $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+    $('chart').onclick = pick;
+    results(); render(); new ResizeObserver(render).observe($('chart').parentElement);
+  }).catch(() => { $('verdict').innerHTML = '<p>The results file did not load. Serve this folder over HTTP, for example with <code>python -m http.server</code>, and reload.</p>'; });
+}
+</script>
+</body>
+</html>
