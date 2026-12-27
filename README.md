@@ -11,6 +11,8 @@ changed unit, a shifted clock.
 
 `docs/` holds an interactive demo where you break a day of real flight data and see what is caught.
 
+![Batchwatch demo: a day of flight data with the end of the file missing is held, with the reason](docs/demo.png)
+
 ## Results
 
 Measured on 69 days that were not used to set the limits (23 April to 30 June 2001).
