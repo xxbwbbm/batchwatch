@@ -56,13 +56,14 @@ The first run downloads the dataset (13 MB) and verifies its checksum.
 ## Limits
 
 - One dataset, and the faults are invented. Results on another pipeline will differ.
-- There is no holiday calendar, so Memorial Day weekend is held.
+- Memorial Day weekend is held. `batchwatch check` points out the nearby holiday but does not let the
+  batch through, because a real fault can happen on a holiday too.
 - Real but unusual days, such as those with many long delays, are held too.
 - It needs about 8 weeks of history before the first check is useful.
 
 ## Coming soon
 
-- A holiday calendar, measured again on data from a different year
+- Learning what past holidays looked like, measured on data from several years
 - Reading batches from a real source on a schedule, with an alert to Telegram
 - A page that keeps the decisions people made on held batches
 

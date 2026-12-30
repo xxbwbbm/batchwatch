@@ -8,6 +8,7 @@ from pathlib import Path
 from .data import download
 from .evaluate import TEST, build, write
 from .faults import FAULTS
+from .holidays import nearby_holiday
 from .profile import HINTS, METRICS, profile
 
 
@@ -43,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     for a in alerts:
         print(f"  {METRICS[a.metric][0]}: {a.value:.4g}, expected about {a.expected:.4g}")
         print(f"    {HINTS[a.metric]}")
+    if alerts and (holiday := nearby_holiday(args.day)):
+        print(f"  Close to {holiday}, so check whether the day itself was unusual")
     return 1 if alerts else 0
 
 
