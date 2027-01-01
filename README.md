@@ -35,12 +35,18 @@ is mainly fewer false alarms.
 pip install -e ".[dev]"
 batchwatch check --day 2001-05-14                                # ACCEPT, exit code 0
 batchwatch check --day 2001-05-14 --inject km_units --share 0.1  # HOLD, exit code 1
+batchwatch check --day 2001-05-14 --json                         # same check, for other tools
 batchwatch evaluate                                              # repeat the measurement, about 1 minute
 pytest
 python -m http.server -d docs                                    # demo at http://localhost:8000
 ```
 
 The first run downloads the dataset (13 MB) and verifies its checksum.
+
+`--json` prints `day`, `decision` (`accept` or `hold`), `injected`, `alerts` and `nearby_holiday`.
+Each alert has its `metric`, `label`, `value`, `expected`, `score` (above 1 is past the limit) and
+`hint`. The exit codes stay the same. A crash also exits with code 1 but prints no JSON, so read
+`decision` rather than relying on the exit code alone.
 
 ## How it works
 

@@ -1,15 +1,49 @@
 """Command line: check one day, or measure the detectors."""
 
 import argparse
+import json
 import sys
 from datetime import date
 from pathlib import Path
 
 from .data import download
+from .detect import Alert
 from .evaluate import TEST, build, write
 from .faults import FAULTS
 from .holidays import nearby_holiday
 from .profile import HINTS, METRICS, profile
+
+
+def summary(day: date, alerts: list[Alert], fault: str | None, share: float) -> dict:
+    """The result of one check, as plain values that can be printed as JSON."""
+    return {
+        "day": day.isoformat(),
+        "decision": "hold" if alerts else "accept",
+        "injected": {"fault": fault, "share": share} if fault else None,
+        "alerts": [
+            {
+                "metric": a.metric,
+                "label": METRICS[a.metric][0],
+                "value": a.value,
+                "expected": a.expected,
+                "score": a.score,
+                "hint": HINTS[a.metric],
+            }
+            for a in alerts
+        ],
+        "nearby_holiday": nearby_holiday(day) if alerts else None,
+    }
+
+
+def print_text(result: dict) -> None:
+    print(f"{result['day']}: {result['decision'].upper()}")
+    for a in result["alerts"]:
+        print(f"  {a['label']}: {a['value']:.4g}, expected about {a['expected']:.4g}")
+        print(f"    {a['hint']}")
+    if result["nearby_holiday"]:
+        print(
+            f"  Close to {result['nearby_holiday']}, so check whether the day itself was unusual"
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--day", type=date.fromisoformat, required=True)
     check.add_argument("--inject", choices=FAULTS, help="break the batch first")
     check.add_argument("--share", type=float, default=0.1, help="share of rows to break")
+    check.add_argument("--json", action="store_true", help="print the result as JSON")
     sub.add_parser("evaluate", help="measure both detectors and rebuild the demo data in docs/")
     args = parser.parse_args(argv)
 
@@ -40,12 +75,11 @@ def main(argv: list[str] | None = None) -> int:
     con, _, detector, _ = build(source)
     values = profile(con, args.day.isoformat(), args.inject, args.share if args.inject else 0)
     alerts = detector.check(args.day, values)
-    print(f"{args.day}: {'HOLD' if alerts else 'ACCEPT'}")
-    for a in alerts:
-        print(f"  {METRICS[a.metric][0]}: {a.value:.4g}, expected about {a.expected:.4g}")
-        print(f"    {HINTS[a.metric]}")
-    if alerts and (holiday := nearby_holiday(args.day)):
-        print(f"  Close to {holiday}, so check whether the day itself was unusual")
+    result = summary(args.day, alerts, args.inject, args.share)
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print_text(result)
     return 1 if alerts else 0
 
 
