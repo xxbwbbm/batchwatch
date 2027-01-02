@@ -1,11 +1,12 @@
 """Fast tests on a small made-up dataset, so CI needs no download."""
 
+import hashlib
 from datetime import date, timedelta
 
 import duckdb
 import pytest
 
-from batchwatch.data import connect, download, prepare
+from batchwatch.data import connect, download, fetch, prepare
 from batchwatch.detect import FixedDetector, HistoryDetector
 from batchwatch.evaluate import CALIBRATION, TEST
 from batchwatch.faults import FAULTS, broken_batch_sql
@@ -167,6 +168,7 @@ def test_changed_file_is_refused(tmp_path, monkeypatch):
     path.write_bytes(b"cut off")
     with pytest.raises(RuntimeError, match="not the expected dataset"):
         download(path)
+    assert fetch("unused", hashlib.sha256(b"cut off").hexdigest(), path) == path
 
 
 def test_expected_is_the_median_of_six_same_weekdays(history):

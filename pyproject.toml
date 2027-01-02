@@ -6,7 +6,8 @@ requires-python = ">=3.10"
 dependencies = ["duckdb>=1.1"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "rdata>=1.1; python_version >= '3.11'"]
+years = ["rdata>=1.1; python_version >= '3.11'"]  # reads R files, for other_years.py
 
 [project.scripts]
 batchwatch = "batchwatch.cli:main"

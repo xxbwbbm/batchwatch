@@ -12,15 +12,19 @@ DEFAULT_PATH = Path("data/flights-3m.parquet")
 
 
 def download(path: Path = DEFAULT_PATH) -> Path:
+    return fetch(URL, SHA256, path)
+
+
+def fetch(url: str, sha256: str, path: Path) -> Path:
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".part")
-        urllib.request.urlretrieve(URL, tmp)
-        if (digest := _digest(tmp)) != SHA256:
+        urllib.request.urlretrieve(url, tmp)
+        if (digest := _digest(tmp)) != sha256:
             tmp.unlink()
-            raise RuntimeError(f"Dataset changed upstream: expected {SHA256}, got {digest}")
+            raise RuntimeError(f"Dataset changed upstream: expected {sha256}, got {digest}")
         tmp.rename(path)
-    elif _digest(path) != SHA256:  # cut off or edited since, so every limit would be wrong
+    elif _digest(path) != sha256:  # cut off or edited since, so every limit would be wrong
         raise RuntimeError(f"{path} is not the expected dataset. Delete it to download it again.")
     return path
 

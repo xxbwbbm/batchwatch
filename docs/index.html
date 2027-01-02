@@ -97,7 +97,24 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
   </div>
 </section>
 
+<style>
+.years{display:grid;gap:36px;margin-top:24px}
+.cal{display:grid;grid-template-columns:34px repeat(31,minmax(0,1fr));gap:2px;margin-top:12px;font-size:13px;max-width:760px}
+.cal span{align-self:center;color:var(--dim)}
+.cal i{aspect-ratio:1;background:var(--ok);border-radius:2px}
+.cal i.held{background:var(--hold);cursor:pointer}
+.cal i.none{background:transparent}
+.cal i[aria-current=true]{outline:2px solid var(--ink);outline-offset:1px}
+@media(min-width:1000px){.years{grid-template-columns:1fr 1fr}}
+</style>
 <section class="band">
+  <h2>On two years it had never seen</h2>
+  <p class="dim" style="margin-top:8px">All flights out of New York, with limits learned on that year's own spring. Nothing was broken on purpose. Orange days were held. Choose one to see why.</p>
+  <div class="years" id="years"></div>
+  <p class="dim" style="margin-top:20px">Most held days were holidays, storms, waves of cancellations or changed timetables. None looked like broken data. The harder news is what it misses here: with about 1,000 flights a day, losing the last 5% of the file goes almost unnoticed.</p>
+</section>
+
+<section class="band" style="border-top:1px solid var(--line)">
   <div class="cols">
     <div style="display:grid;gap:12px;align-content:start">
       <h2>How a batch is judged</h2>
@@ -111,10 +128,10 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
       <p>Three days in June with many long delays were held too. The data was right; the days were unusual.</p>
       <p>Losing 1 or 2% of the file looks like normal movement. At 1% it holds only the days that it holds anyway.</p>
       <p>A fault that stays for two weeks starts to look normal, because held batches still join the history.</p>
-      <p class="dim" style="font-size:15px">One dataset and invented faults. Results on another pipeline will differ.</p>
+      <p class="dim" style="font-size:15px">Invented faults, and flights only. Results on another pipeline will differ.</p>
     </div>
   </div>
-  <p class="dim" style="margin-top:40px;font-size:15px">Flight records: US Bureau of Transportation Statistics, through <a href="https://github.com/vega/vega-datasets">vega-datasets</a>, a sample of 3 million rows.</p>
+  <p class="dim" style="margin-top:40px;font-size:15px">Flight records: US Bureau of Transportation Statistics, through <a href="https://github.com/vega/vega-datasets">vega-datasets</a>, a sample of 3 million rows, and the R packages <a href="https://github.com/tidyverse/nycflights13">nycflights13</a> and <a href="https://github.com/moderndive/nycflights23">nycflights23</a>.</p>
 </section>
 </main>
 <script src="check.js"></script>
@@ -184,6 +201,29 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
     $('wider').textContent = `Wider fixed limits also hold fewer: ${w.false_alarms} days at 10% wider. But then they hold a file without its last 5% on ${w.caught_truncated_5} days, against ${R.caught.history.truncated[k]} here.`;
     $('fa').innerHTML = Object.entries(a.history).map(([d, m]) => `<dt>${date(d)}</dt><dd>${m.map(k => D.metrics[k]).join('; ')}</dd>`).join('');
   }
+  fetch('other_years.json').then(r => r.json()).then(Y => {
+    const why = h => h.holiday ? `Close to ${h.holiday}` : h.many_cancelled ? `${pct(h.many_cancelled)} of flights were cancelled` : h.weather_corrected.length ? 'Bad weather' : 'No holiday, storm or wave of cancellations';
+    const say = (y, d, h) => `${date(d)} ${y}: ${h.alerts.map(a => `${Y.metrics[a.metric]} ${fmt(a.metric, a.value)}, expected about ${fmt(a.metric, a.expected)}`).join('; ')}. ${why(h)}.`;
+    $('years').innerHTML = Object.entries(Y.years).map(([y, r]) => {
+      const held = r.timestamps.as_2001.B.held, two = v => String(v).padStart(2, '0'), first = Object.keys(held).sort((a, b) => held[b].many_cancelled - held[a].many_cancelled)[0];
+      const rows = [4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => `<span>${new Date(+y, m - 1).toLocaleDateString('en-GB', {month: 'short'})}</span>` + Array.from({length: 31}, (_, k) => {
+        const d = `${y}-${two(m)}-${two(k + 1)}`;
+        if ((m === 4 && k < 22) || k >= new Date(+y, m, 0).getDate()) return '<i class="none"></i>';
+        return held[d] ? `<i class="held" role="button" tabindex="0" data-d="${d}" aria-current="${d === first}" aria-label="${date(d)}, held" title="${say(y, d, held[d])}"></i>` : '<i></i>';
+      }).join('')).join('');
+      return `<div data-y="${y}"><h3>${y}: ${Object.keys(held).length} of ${Y.test[2]} days held</h3><div class="cal">${rows}</div><p aria-live="polite" style="margin-top:12px;font-size:15px;min-height:4.5em">${say(y, first, held[first])}</p></div>`;
+    }).join('');
+    const choose = e => {
+      const cal = e.target.closest('.cal'); if (!cal || (e.key && e.key !== 'Enter' && e.key !== ' ')) return;
+      // The squares are small on a phone, so a tap picks the closest held day.
+      const far = i => { const r = i.getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY); };
+      const b = e.key ? e.target.closest('.held') : [...cal.querySelectorAll('.held')].sort((x, y) => far(x) - far(y))[0];
+      e.preventDefault();
+      const box = b.closest('[data-y]'); for (const i of box.querySelectorAll('.held')) i.setAttribute('aria-current', i === b);
+      box.querySelector('p').textContent = say(box.dataset.y, b.dataset.d, Y.years[box.dataset.y].timestamps.as_2001.B.held[b.dataset.d]);
+    };
+    $('years').onclick = choose; $('years').onkeydown = choose;
+  }).catch(() => { $('years').textContent = 'The results file did not load.'; });
   fetch('demo.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => {
     D = d; days = Object.keys(D.expected); M = Object.keys(D.metrics);
     $('faults').innerHTML = `<button type="button" id="f-none" data-f="">No fault</button>` + Object.keys(D.faults).map(f => `<button type="button" id="f-${f}" data-f="${f}" title="${D.faults[f]}">${names[f]}</button>`).join('');

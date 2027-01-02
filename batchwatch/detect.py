@@ -14,6 +14,7 @@ from .profile import METRICS
 WEEKS = 6  # same weekdays to look back on
 WINDOW = 28  # days used to measure normal day-to-day movement
 EMPTY = 100.0  # score of a batch with no rows, which is wrong whatever the history looks like
+MIN_CHANGE = {m: change for m, (_, change) in METRICS.items()}
 
 
 @dataclass
@@ -25,9 +26,12 @@ class Alert:
 
 
 class HistoryDetector:
-    def __init__(self, history: dict[date, dict[str, float]]):
+    def __init__(
+        self, history: dict[date, dict[str, float]], min_change: dict[str, float] = MIN_CHANGE
+    ):
         # A day without rows says nothing about a normal day. Kept, it would make zero look normal.
         self.history = {d: values for d, values in history.items() if values["rows"]}
+        self.min_change = min_change
         self.limits = {m: 4.0 for m in METRICS}
         self._residuals: dict[tuple[date, str], float | None] = {}
 
@@ -48,7 +52,7 @@ class HistoryDetector:
         past = [day - timedelta(days=i) for i in range(1, WINDOW + 1)]
         res = [self._residual(d, metric) for d in past if d in self.history]
         res = [abs(r) for r in res if r is not None]
-        floor = METRICS[metric][1] / 4  # with the minimum limit of 4, floor * 4 = that change
+        floor = self.min_change[metric] / 4  # with the minimum limit of 4, floor * 4 = that change
         return max(1.4826 * median(res), floor) if res else floor
 
     def distance(self, day: date, metric: str, value: float) -> float | None:
@@ -76,12 +80,15 @@ class HistoryDetector:
 
 
 class FixedDetector:
-    def __init__(self, history: dict[date, dict[str, float]]):
+    def __init__(
+        self, history: dict[date, dict[str, float]], min_change: dict[str, float] = MIN_CHANGE
+    ):
         self.history = history
+        self.min_change = min_change
         self.bounds: dict[str, tuple[float, float]] = {}
 
     def calibrate(self, days: list[date]) -> None:
-        for m, (_, tolerance) in METRICS.items():
+        for m, tolerance in self.min_change.items():
             values = [self.history[d][m] for d in days if self.history[d]["rows"]]
             # Same tolerance as the history detector, applied around the range that was seen.
             mid = median(values)
@@ -89,7 +96,7 @@ class FixedDetector:
 
     def widened(self, share: float) -> "FixedDetector":
         """The same limits with every range made wider, half on each side."""
-        other = FixedDetector(self.history)
+        other = FixedDetector(self.history, self.min_change)
         for m, (low, high) in self.bounds.items():
             room = (high - low) * share / 2
             other.bounds[m] = (low - room, high + room)
@@ -101,5 +108,5 @@ class FixedDetector:
             v = values[m]
             if v < low or v > high:
                 edge = low if v < low else high
-                alerts.append(Alert(m, v, edge, 1 + abs(v - edge) / max(METRICS[m][1], 1e-9)))
+                alerts.append(Alert(m, v, edge, 1 + abs(v - edge) / max(self.min_change[m], 1e-9)))
         return sorted(alerts, key=lambda a: -a.score)
