@@ -73,6 +73,38 @@ pip install -e ".[years]"            # adds rdata, which reads R files (Python 3
 python -m batchwatch.other_years     # 7 to 14 minutes, downloads 11 MB, writes docs/other_years.json
 ```
 
+## When a fault stays
+
+Today every batch joins the history, also a held one, so a fault that never stops becomes normal. Two
+other rules were tested, with a plan fixed before the first run. In the first, held batches stay out and
+nobody ever accepts one. In the second, a person who is never wrong looks at each held batch before the
+next day is checked, and the good ones join. Each of the 8 faults broke 10% of the rows for 42 days, from
+7 start days.
+
+| | | All join (today) | Held ones stay out | With a reviewer |
+|---|---|---|---|---|
+| Days held, nothing broken | 2001 | 8 of 69 | 11 of 69 | 8 of 69 |
+| | 2013 | 20 of 253 | 73 of 253 | 20 of 253 |
+| | 2023 | 25 of 253 | 224 of 253 | 25 of 253 |
+| Faults held, day 15 to 42 | 2001 | 16% | 100% | 100% |
+| | 2013 | 8% | 78% | 75% |
+| | 2023 | 8% | 97% | 71% |
+
+- **Today a fault is invisible after two weeks.** It is held no more often than days with nothing broken.
+- **Staying out alone does not work.** On 25 May 2023 flights to two summer destinations began. Nobody
+  accepted them, and no batch passed for the rest of the year.
+- **A reviewer helps only with what is held.** With one, five of the eight faults were never accepted. In
+  2013 and 2023 the other three often passed on the first day. Nobody looked, and they became normal.
+- **A reviewer does not cure the blindness of summer 2023.** Those cancellations were real, so the days
+  are accepted, and half a file still passes on 9 days.
+
+The reviewer adds no held days here because this one is never wrong and never late. In a real set-up
+somebody has to answer every held batch the same day. Without answers it is the middle column. After 5
+weeks of held batches the check stops with an error, because too little is left to compare with. Such
+days count as held here.
+
+`python -m batchwatch.lasting` repeats the test. It needs the same extra package and about 10 minutes.
+
 ## Run it
 
 ```bash
@@ -112,15 +144,16 @@ with an error instead of accepting the batch. Days without rows are left out of 
   differ.
 - The limits and the smallest changes fit one feed. A new feed needs its own, and on a feed of about
   1,000 rows a day small faults go unnoticed.
-- A run of bad days widens what counts as normal for the next four weeks.
+- A run of bad days widens what counts as normal for the next four weeks. If the days were real, a
+  reviewer does not change that ([When a fault stays](#when-a-fault-stays)).
 - Memorial Day weekend is held. `batchwatch check` points out the nearby holiday but does not let the
   batch through, because a real fault can happen on a holiday too.
 - Real but unusual days, such as those with many long delays, are held too.
 - It was measured with 8 weeks of history followed by 8 weeks for learning the limits. Less than that
   was not measured.
-- **A fault that stays becomes normal.** Held batches still join the history. In a test with faults
-  that never stopped, most were accepted from day 15. New airport codes were accepted on day 2,
-  because by then they had been seen before.
+- **A fault that stays becomes normal.** Held batches still join the history. Most faults that never
+  stop are accepted from day 15, new airport codes mostly from day 2 or 3. What would help is
+  measured in [When a fault stays](#when-a-fault-stays).
 - The limits trust the 56 learning days. One broken day among them can hide the same fault later.
 - Batches are cut by the date inside the rows. Real late rows and shifted clocks would land in another
   day's batch, so for those two faults the results only hold if each file is checked as it arrives.
