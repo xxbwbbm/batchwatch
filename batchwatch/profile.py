@@ -11,7 +11,7 @@ METRICS = {
     "null_delay_rate": ("Empty delay", 0.002),
     "wrong_day_rate": ("Rows from another day", 0.002),
     "unknown_airport_rate": ("Unknown airport codes", 0.002),
-    "route_mismatch_rate": ("Distance differs from the known route", 0.002),
+    "route_mismatch_rate": ("Distance missing or not that of the route", 0.002),
     "delay_median": ("Median delay, minutes", 1.0),
     "delay_extreme_rate": ("Delays over 5 hours", 0.002),
     "distance_median": ("Median distance, miles", 5.0),
@@ -42,10 +42,12 @@ def profile(
         f"""
         WITH batch AS ({broken_batch_sql(day, fault, share)}),
         joined AS (
-            SELECT b.*, a.origin IS NULL AS unknown_airport,
-                   r.distance IS NOT NULL AND abs(b.distance - r.distance) > 1 AS route_mismatch
+            SELECT b.*, o.code IS NULL OR d.code IS NULL AS unknown_airport,
+                   r.distance IS NOT NULL
+                   AND coalesce(abs(b.distance - r.distance) > 1, true) AS route_mismatch
             FROM batch b
-            LEFT JOIN airports a ON a.origin = b.origin AND a.first_day < DATE '{day}'
+            LEFT JOIN airports o ON o.code = b.origin AND o.first_day < DATE '{day}'
+            LEFT JOIN airports d ON d.code = b.destination AND d.first_day < DATE '{day}'
             LEFT JOIN routes r ON r.origin = b.origin AND r.destination = b.destination
                               AND r.first_day < DATE '{day}'
         )

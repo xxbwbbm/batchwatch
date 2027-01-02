@@ -16,12 +16,17 @@ def download(path: Path = DEFAULT_PATH) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".part")
         urllib.request.urlretrieve(URL, tmp)
-        digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
-        if digest != SHA256:
+        if (digest := _digest(tmp)) != SHA256:
             tmp.unlink()
             raise RuntimeError(f"Dataset changed upstream: expected {SHA256}, got {digest}")
         tmp.rename(path)
+    elif _digest(path) != SHA256:  # cut off or edited since, so every limit would be wrong
+        raise RuntimeError(f"{path} is not the expected dataset. Delete it to download it again.")
     return path
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def connect(source: str) -> duckdb.DuckDBPyConnection:
@@ -35,15 +40,23 @@ def connect(source: str) -> duckdb.DuckDBPyConnection:
         FROM '{source}'
         """
     )
+    undated = con.execute("SELECT count(*) FROM flights WHERE day IS NULL").fetchone()[0]
+    if undated:
+        raise ValueError(f"{undated:,} rows have no date, so they belong to no batch")
     prepare(con)
     return con
 
 
 def prepare(con: duckdb.DuckDBPyConnection) -> None:
-    # The first day each airport and route appeared. Checks for day D only use rows with
+    # The first day each airport and route appeared, in either direction for an airport. Checks for day D only use rows with
     # first_day < D, so a batch is never compared with its own future.
     con.execute(
-        "CREATE TABLE airports AS SELECT origin, min(day) AS first_day FROM flights GROUP BY 1"
+        """
+        CREATE TABLE airports AS
+        SELECT code, min(day) AS first_day
+        FROM (SELECT unnest([origin, destination]) AS code, day FROM flights)
+        WHERE code IS NOT NULL GROUP BY 1
+        """
     )
     con.execute(
         """

@@ -13,6 +13,7 @@ from .profile import METRICS
 
 WEEKS = 6  # same weekdays to look back on
 WINDOW = 28  # days used to measure normal day-to-day movement
+EMPTY = 100.0  # score of a batch with no rows, which is wrong whatever the history looks like
 
 
 @dataclass
@@ -25,7 +26,8 @@ class Alert:
 
 class HistoryDetector:
     def __init__(self, history: dict[date, dict[str, float]]):
-        self.history = history
+        # A day without rows says nothing about a normal day. Kept, it would make zero look normal.
+        self.history = {d: values for d, values in history.items() if values["rows"]}
         self.limits = {m: 4.0 for m in METRICS}
         self._residuals: dict[tuple[date, str], float | None] = {}
 
@@ -56,15 +58,19 @@ class HistoryDetector:
     def calibrate(self, days: list[date]) -> None:
         """Raise each limit just enough that no calibration day triggers an alert."""
         for m in METRICS:
-            seen = [self.distance(d, m, self.history[d][m]) for d in days]
+            seen = [self.distance(d, m, self.history[d][m]) for d in days if d in self.history]
             self.limits[m] = max([4.0] + [s * 1.001 for s in seen if s is not None])
 
     def check(self, day: date, values: dict[str, float]) -> list[Alert]:
-        alerts = []
         # With no rows every other metric is meaningless, so report only the missing rows.
-        for m in METRICS if values["rows"] else ["rows"]:
+        if not values["rows"]:
+            return [Alert("rows", 0.0, self.expected(day, "rows") or 0.0, EMPTY)]
+        alerts = []
+        for m in METRICS:
             dist = self.distance(day, m, values[m])
-            if dist is not None and dist > self.limits[m]:
+            if dist is None:  # passing it would mean that nothing was compared
+                raise ValueError(f"Cannot check {day}: too few of the last {WEEKS} same weekdays")
+            if dist > self.limits[m]:
                 alerts.append(Alert(m, values[m], self.expected(day, m), dist / self.limits[m]))
         return sorted(alerts, key=lambda a: -a.score)
 
@@ -76,10 +82,18 @@ class FixedDetector:
 
     def calibrate(self, days: list[date]) -> None:
         for m, (_, tolerance) in METRICS.items():
-            values = [self.history[d][m] for d in days]
+            values = [self.history[d][m] for d in days if self.history[d]["rows"]]
             # Same tolerance as the history detector, applied around the range that was seen.
             mid = median(values)
             self.bounds[m] = (min(min(values), mid - tolerance), max(max(values), mid + tolerance))
+
+    def widened(self, share: float) -> "FixedDetector":
+        """The same limits with every range made wider, half on each side."""
+        other = FixedDetector(self.history)
+        for m, (low, high) in self.bounds.items():
+            room = (high - low) * share / 2
+            other.bounds[m] = (low - room, high + room)
+        return other
 
     def check(self, day: date, values: dict[str, float]) -> list[Alert]:
         alerts = []
