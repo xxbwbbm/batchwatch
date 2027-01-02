@@ -87,9 +87,10 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
       <div class="grid" id="grid"></div>
     </div>
     <div>
-      <h2>Half the false alarms of fixed limits</h2>
+      <h2>It holds fewer clean days than fixed limits</h2>
       <div class="pair" id="pair"></div>
       <p class="dim" style="margin-top:16px">Clean days held by mistake, out of 69. Fixed limits are one lowest and one highest value per metric, learned on the same 56 days.</p>
+      <p class="dim" style="margin-top:12px" id="wider"></p>
       <h3 style="margin-top:28px">The 8 clean days it held</h3>
       <dl class="fa" id="fa"></dl>
     </div>
@@ -101,14 +102,15 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
     <div style="display:grid;gap:12px;align-content:start">
       <h2>How a batch is judged</h2>
       <p>Each batch becomes 11 numbers, such as rows received, empty values and the share of distances that differ from the known route.</p>
-      <p>Each number is compared with the middle value of the same weekday over the last six weeks. That is why a quiet Saturday passes while a Monday of the same size does not.</p>
+      <p>Each number is compared with the middle value of the same weekday over the last six weeks. That is why a quiet Saturday passes while most Mondays of the same size do not.</p>
       <p>How far it may move depends on how much it usually moves. The limits were set on 26 February to 22 April and then left alone for the test, 23 April to 30 June.</p>
     </div>
     <div style="display:grid;gap:12px;align-content:start">
       <h2>What it gets wrong</h2>
       <p>Memorial Day weekend was held because fewer flights ran and the mix of routes changed. The command line now points out the nearby holiday, but a person still decides.</p>
       <p>Three days in June with many long delays were held too. The data was right; the days were unusual.</p>
-      <p>Losing 1 or 2% of the file looks like normal movement. At that size it catches hardly more than it flags by accident.</p>
+      <p>Losing 1 or 2% of the file looks like normal movement. At 1% it holds only the days that it holds anyway.</p>
+      <p>A fault that stays for two weeks starts to look normal, because held batches still join the history.</p>
       <p class="dim" style="font-size:15px">One dataset and invented faults. Results on another pipeline will differ.</p>
     </div>
   </div>
@@ -178,6 +180,8 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
         const v = c / n; return `<span style="background:${v > .95 ? 'var(--ok)' : 'var(--hold)'};color:${v > .95 ? 'var(--ink)' : '#17181a'}">${Math.round(v * 100)}</span>`; }).join('')).join('');
     const a = R.false_alarms;
     $('pair').innerHTML = `<div><b>${Object.keys(a.history).length}</b><span>compared with its own history</span></div><div><b>${Object.keys(a.fixed).length}</b><span>with fixed limits</span></div>`;
+    const w = R.fixed_widened.find(x => x.wider === .1), k = R.shares.indexOf(.05);
+    $('wider').textContent = `Wider fixed limits also hold fewer: ${w.false_alarms} days at 10% wider. But then they hold a file without its last 5% on ${w.caught_truncated_5} days, against ${R.caught.history.truncated[k]} here.`;
     $('fa').innerHTML = Object.entries(a.history).map(([d, m]) => `<dt>${date(d)}</dt><dd>${m.map(k => D.metrics[k]).join('; ')}</dd>`).join('');
   }
   fetch('demo.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => {

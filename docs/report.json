@@ -235,5 +235,161 @@
     69
    ]
   }
- }
+ },
+ "caught_new": {
+  "history": {
+   "truncated": [
+    0,
+    4,
+    41,
+    61,
+    61,
+    61
+   ],
+   "duplicated": [
+    61,
+    61,
+    61,
+    61,
+    61,
+    61
+   ],
+   "null_delay": [
+    61,
+    61,
+    61,
+    61,
+    61,
+    61
+   ],
+   "km_units": [
+    61,
+    61,
+    61,
+    61,
+    61,
+    61
+   ],
+   "seconds": [
+    61,
+    61,
+    61,
+    61,
+    61,
+    61
+   ],
+   "renamed_codes": [
+    61,
+    61,
+    61,
+    61,
+    61,
+    61
+   ],
+   "utc_shift": [
+    13,
+    33,
+    61,
+    61,
+    61,
+    61
+   ],
+   "stale_rows": [
+    61,
+    61,
+    61,
+    61,
+    61,
+    61
+   ]
+  },
+  "fixed": {
+   "truncated": [
+    3,
+    3,
+    17,
+    53,
+    53,
+    53
+   ],
+   "duplicated": [
+    53,
+    53,
+    53,
+    53,
+    53,
+    53
+   ],
+   "null_delay": [
+    53,
+    53,
+    53,
+    53,
+    53,
+    53
+   ],
+   "km_units": [
+    53,
+    53,
+    53,
+    53,
+    53,
+    53
+   ],
+   "seconds": [
+    53,
+    53,
+    53,
+    53,
+    53,
+    53
+   ],
+   "renamed_codes": [
+    53,
+    53,
+    53,
+    53,
+    53,
+    53
+   ],
+   "utc_shift": [
+    4,
+    22,
+    53,
+    53,
+    53,
+    53
+   ],
+   "stale_rows": [
+    53,
+    53,
+    53,
+    53,
+    53,
+    53
+   ]
+  }
+ },
+ "fixed_widened": [
+  {
+   "wider": 0.0,
+   "false_alarms": 16,
+   "caught_truncated_5": 26
+  },
+  {
+   "wider": 0.1,
+   "false_alarms": 9,
+   "caught_truncated_5": 16
+  },
+  {
+   "wider": 0.2,
+   "false_alarms": 6,
+   "caught_truncated_5": 13
+  },
+  {
+   "wider": 0.3,
+   "false_alarms": 6,
+   "caught_truncated_5": 12
+  }
+ ]
 }

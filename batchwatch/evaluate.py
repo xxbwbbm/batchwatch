@@ -17,6 +17,7 @@ def days(start: date, end: date) -> list[date]:
 ALL = days(date(2001, 1, 1), date(2001, 6, 30))  # 1 July holds only 6 rows, so it is left out
 CALIBRATION = days(date(2001, 2, 26), date(2001, 4, 22))
 TEST = days(date(2001, 4, 23), date(2001, 6, 30))
+WIDER = [0.0, 0.1, 0.2, 0.3]  # to see what fixed limits miss once they hold fewer clean days
 
 
 def build(source: str):
@@ -37,6 +38,8 @@ def evaluate(source: str) -> tuple[dict, dict]:
             if alerts := det.check(d, history[d]):
                 false_alarms[name][d.isoformat()] = [a.metric for a in alerts]
     caught = {name: {f: [0] * len(SHARES) for f in FAULTS} for name in detectors}
+    # The same count without the days that are held even when nothing is broken.
+    caught_new = {name: {f: [0] * len(SHARES) for f in FAULTS} for name in detectors}
     scenarios = {}
     for d in TEST:
         for f in FAULTS:
@@ -44,13 +47,28 @@ def evaluate(source: str) -> tuple[dict, dict]:
                 values = profile(con, d.isoformat(), f, share)
                 scenarios[f"{d}|{f}|{i}"] = values
                 for name, det in detectors.items():
-                    caught[name][f][i] += bool(det.check(d, values))
+                    held = bool(det.check(d, values))
+                    caught[name][f][i] += held
+                    caught_new[name][f][i] += held and d.isoformat() not in false_alarms[name]
+    widened = []
+    for wider in WIDER:
+        det = fixed.widened(wider)
+        cut = [scenarios[f"{d}|truncated|{SHARES.index(0.05)}"] for d in TEST]
+        widened.append(
+            {
+                "wider": wider,
+                "false_alarms": sum(bool(det.check(d, history[d])) for d in TEST),
+                "caught_truncated_5": sum(bool(det.check(d, v)) for d, v in zip(TEST, cut)),
+            }
+        )
     report = {
         "calibration": [CALIBRATION[0].isoformat(), CALIBRATION[-1].isoformat(), len(CALIBRATION)],
         "test": [TEST[0].isoformat(), TEST[-1].isoformat(), len(TEST)],
         "shares": SHARES,
         "false_alarms": false_alarms,
         "caught": caught,
+        "caught_new": caught_new,
+        "fixed_widened": widened,
     }
     demo = {
         "metrics": {m: label for m, (label, _) in METRICS.items()},
